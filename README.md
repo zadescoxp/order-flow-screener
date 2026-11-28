@@ -1,5 +1,13 @@
 # Order Flow Tracker
 
+**v2.6**: a **3D Surfaces** view. Switch to it from the top bar to see four
+time × Y × Z surfaces build in real time: order book liquidity by distance from
+the mid, an estimated liquidation map, funding and mark premium across every
+perp venue, and an open-interest / volume / delta profile by price. Drag to
+orbit, scroll to zoom and hover for values.
+
+![orderflow. v2.6 3D Surfaces on All perps: cumulative order book depth with bids and asks either side of the mid, cross-venue funding and mark premium, and the cumulative volume profile by price building in real time](docs/media/orderflow-v2.6-demo.gif)
+
 **v2.5** — a liquid-glass redesign. The new default **Obsidian** theme is near
 monochrome, with hairline glass borders and frosted menus; colour is kept for
 buy / sell. The footprint's price and time axes scale by dragging, like
@@ -322,6 +330,44 @@ are served from `/market` and partial depth from `/public`; the Siebly SDK
 routes each topic to the right one. Perpetual sizes quoted in contracts (OKX,
 Gate, KuCoin, HTX) are converted to base units with each contract's size.
 
+### 3D surfaces
+
+The **3D Surfaces** switch in the top bar replaces the workspace with a
+full-window 3D view. The live feed (or a replay) keeps running, and each
+surface adds a column every second, with up to 30 minutes kept. The X axis is
+always time.
+
+| Surface | Y axis | Z axis | Source | Use |
+| --- | --- | --- | --- | --- |
+| Order book liquidity | Distance from mid (±10 to ±100 bps) | Cumulative resting notional | Live: every venue's book, summed | Slippage estimation, spoofing (walls that come and go) |
+| Liquidation clusters | Price (±1 to ±10%) | Estimated liquidation notional | Model (see below) | Cascade levels and stop-hunt targets |
+| Funding & basis | Venue | Funding APR, or mark premium in bps | Live, per venue | Delta-neutral carry, cross-venue arbitrage |
+| OI / volume profile | Price bins | Net Δ open interest, volume or delta | Live | Accumulation vs. distribution |
+
+- **Liquidation clusters are an estimate.** Exchanges do not publish open
+  positions. Each second's rise in open interest opens longs and shorts at
+  that price, spread across 10× / 25× / 50× / 100× leverage with a 0.4%
+  maintenance margin and leaning toward the second's aggressor. A fall in open
+  interest shrinks every level evenly, and price trading through a level
+  clears it. The map starts empty and builds from when you connect.
+- **Funding & basis** restates each venue's current (predicted) funding to an
+  annual yield, or shows (mark − index) / index. Dated futures are not
+  streamed, so there is no expiry-tenor axis. Select All perps to compare
+  every venue; a single venue shows one ribbon.
+- **OI / volume profile** places each second's change in open interest at the
+  prices that traded in that second, in proportion to their volume. Cumulative
+  mode builds the profile over the window; per-slice mode shows each slice on
+  its own. Δ OI needs a perpetual market; volume and delta also work on spot.
+- Stats above each plot: bid / ask depth, imbalance and 30-second depth change;
+  the largest long and short clusters; the highest, lowest and spread of
+  funding across venues; and the peak level and window total of the profile.
+- Controls: time window (2m / 5m / 15m / 30m), linear or √ height, camera
+  presets (3D, Top for a heatmap view, Front, Side) and a slow rotate. Drag to
+  orbit, scroll to zoom, double-click to reset, and hover for exact values.
+  How each surface is built is behind the ⓘ icon next to its title.
+- Rendered with WebGL2 and no extra dependencies; browsers without WebGL2 show
+  a message instead.
+
 ### Alerts
 
 The **Alerts** menu (bell) turns rules on per browser:
@@ -381,6 +427,7 @@ The **Export** menu downloads:
 - Currency-pair selection for Forex
 - Timeframe selection from one minute to four hours
 - Workspace presets for order-flow, liquidity, and volatility workflows
+- Terminal / 3D Surfaces view switch (persisted in the browser)
 - Theme selection (persisted in the browser); the default Obsidian theme is
   monochrome glass, and every theme shares the glass material
 - Studies dock that starts folded into one bar listing its studies; click it
@@ -626,6 +673,7 @@ app/
 components/
   Terminal.tsx             Main terminal shell and panel layout
   TopBar.tsx               Market, workspace and panel controls
+  SurfacesView.tsx         3D surfaces view, controls and hover tooltip
   MarketStatsBar.tsx       Session hero card (price and key stats)
   FootprintChart.tsx       Footprint, session profile, VWAP and heatmap
   OrderBook.tsx            Order-book ladder
@@ -690,6 +738,8 @@ lib/engine/
   priorSessions.ts         Prior-day levels and naked POCs from klines
   derivatives.ts           Open interest, funding, basis, regime and
                            liquidation aggregation
+  surfaces.ts              One-second columns and frames for the 3D
+                           surfaces, including the liquidation model
 
 lib/managers/
   marketDataManager.ts     Adapter lifecycle and analytics dispatch
@@ -706,6 +756,7 @@ lib/recording/
 
 lib/render/
   liquidityHeatmap.ts      Offscreen grid renderer for the depth heatmap
+  surface3d.ts             WebGL2 surface mesh, camera and picking
 
 lib/export/
   csv.ts                   CSV builders
