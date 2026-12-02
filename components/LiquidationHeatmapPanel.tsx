@@ -206,7 +206,7 @@ export default function LiquidationHeatmapPanel({ viewToggle }: { viewToggle: Re
         `Short liquidations waiting: ${usd(sv, 2)}`,
         `Distance from price: ${pct(close, price)}`,
         "",
-        `Estimated from Binance open interest changes and taker flow, spread over ${LEVERAGE_TIERS.map((t) => `${t.leverage}×`).join(" / ")} leverage. Price tends to be pulled toward large clusters, and running through one triggers forced orders: long clusters below price become sells, short clusters above become buys.`,
+        `What this means: Estimated from Binance open interest changes and taker flow, spread over ${LEVERAGE_TIERS.map((t) => `${t.leverage}×`).join(" / ")} leverage. Price tends to be pulled toward large clusters, and running through one triggers forced orders: long clusters below price become sells, short clusters above become buys.`,
       ].join("\n"),
       e
     );
