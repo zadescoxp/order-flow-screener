@@ -29,6 +29,11 @@ export const PROFILE_PANELS: Record<ToolProfile, PanelVisibility> = {
 
 export type FootprintMode = "bidask" | "delta" | "volume";
 
+/** Cumulative delta: the selected market alone, or spot and perps split. */
+export type CvdView = "market" | "spotPerp";
+/** Liquidations: realised forced closes over time, or estimated levels by price. */
+export type LiquidationView = "timeline" | "heatmap";
+
 export interface IndicatorSettings {
   vwap: boolean;
   vwapBands: boolean; // ±1σ and ±2σ volume-weighted bands
@@ -95,6 +100,10 @@ interface UIStore {
   studiesCollapsed: boolean;
   view: AppView;
   surface: SurfaceKind;
+  cvdView: CvdView;
+  liquidationView: LiquidationView;
+  setCvdView: (view: CvdView) => void;
+  setLiquidationView: (view: LiquidationView) => void;
   setView: (view: AppView) => void;
   setSurface: (surface: SurfaceKind) => void;
   setStudiesCollapsed: (collapsed: boolean) => void;
@@ -119,6 +128,10 @@ export const useUIStore = create<UIStore>()(
       studiesCollapsed: true,
       view: "terminal",
       surface: "liquidity",
+      cvdView: "market",
+      liquidationView: "timeline",
+      setCvdView: (cvdView) => set({ cvdView }),
+      setLiquidationView: (liquidationView) => set({ liquidationView }),
       setView: (view) => set({ view }),
       setSurface: (surface) => set({ surface }),
       setStudiesCollapsed: (studiesCollapsed) => set({ studiesCollapsed }),
@@ -161,6 +174,8 @@ export const useUIStore = create<UIStore>()(
         studiesCollapsed: state.studiesCollapsed,
         view: state.view,
         surface: state.surface,
+        cvdView: state.cvdView,
+        liquidationView: state.liquidationView,
       }),
       // v3 (glass redesign): keep everything, but fold away the prior-day
       // levels that earlier versions switched on by default.
@@ -180,6 +195,8 @@ export const useUIStore = create<UIStore>()(
           panels: { ...current.panels, ...(saved.panels ?? {}) },
           indicators: { ...DEFAULT_INDICATORS, ...(saved.indicators ?? {}) },
           heatmap: { ...current.heatmap, ...(saved.heatmap ?? {}) },
+          cvdView: saved.cvdView === "spotPerp" ? "spotPerp" : "market",
+          liquidationView: saved.liquidationView === "heatmap" ? "heatmap" : "timeline",
         };
       },
     }
