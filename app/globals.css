@@ -521,6 +521,7 @@ button, select, input { font: inherit; color: inherit; }
 .liq-state { margin-left: 8px; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-muted); font-size: 10px; font-weight: 600; vertical-align: middle; }
 .liq-state.is-active { color: var(--text-secondary); }
 .liq-state.is-cascade { border-color: var(--warn); background: var(--warn); color: var(--on-accent); }
+.spot-perp-value { display: inline-flex; gap: 8px; }
 .liq-tag { display: inline-block; margin-right: 5px; padding: 0 4px; border-radius: 4px; background: var(--warn); color: var(--on-accent); font-size: 9px; font-weight: 700; line-height: 14px; }
 .tape-venue { color: var(--text-muted); font-size: 10.5px; }
 .tick-arrow { display: inline-block; width: 9px; margin-left: 3px; font-style: normal; font-size: 8px; color: var(--text-muted); }
