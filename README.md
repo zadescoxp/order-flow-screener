@@ -1,5 +1,14 @@
 # Order Flow Tracker
 
+**v2.7**: **Spot vs Perp CVD** and a **liquidation heatmap**. The Cumulative
+Delta panel has a Market / Spot/Perp switch that draws spot and perp delta in
+USD on one scale, summed across every venue that lists the coin, and says which
+market is driving and when the two diverge. The Liquidations panel has a
+Timeline / Heatmap switch: a price × time heatmap of estimated liquidation
+levels over 12h to 7d, with the clusters still waiting above and below price.
+
+![orderflow. v2.7: the Spot vs Perp CVD lines on one USD scale beside the estimated liquidation heatmap, its 12h to 7d windows and the waiting-liquidity profile on the right edge](docs/media/orderflow-v2.7-demo.gif)
+
 **v2.6**: a **3D Surfaces** view. Switch to it from the top bar to see four
 time × Y × Z surfaces build in real time: order book liquidity by distance from
 the mid, an estimated liquidation map, funding and mark premium across every
@@ -251,6 +260,15 @@ balance.
 
 - Session CVD at 1s/5s/15s/1m resolution with price overlay
 - One-minute CVD and price change with a divergence flag
+- **Spot/Perp** view: the coin's aggressive flow split into spot and
+  perpetual markets, summed across every venue that lists it (whichever market
+  the terminal shows), in USD on one shared scale, rebased to the window start
+- 5-minute spot and perp net flow, the driving market (one side's net flow at
+  least 1.5× the other's: spot-led, perp-led or balanced) and a divergence flag
+  when they push in opposite directions. Spot-led moves tend to be real demand;
+  perp-led moves are leverage that unwinds more easily
+- Builds from when the view is opened; live only (pauses during replay), not
+  for FX
 
 ### Volume z-score
 
@@ -288,6 +306,22 @@ HTX do not publish one, and the panel lists them as having no feed.
   median non-empty bucket
 - Records older than 60 seconds on arrival (OKX replays its last known
   liquidation) and duplicates are discarded
+
+**Heatmap** view: estimated liquidation levels by price and time, in the style
+of public liquidation heatmaps. Exchanges don't publish where open positions
+would be liquidated, so the levels are modelled from Binance USD-M history
+(`klines` and `openInterestHist`) over a 12h, 24h, 3d or 7d window:
+
+- When open interest rises during a bar, the new positions are split into
+  longs and shorts by the bar's taker buy share and spread over 10× / 25× /
+  50× / 100× leverage; each tier's liquidation price is derived from the entry
+- A level stays until price trades through it and shrinks in proportion when
+  open interest falls
+- Brighter bands are larger clusters; live liquidations are drawn on top, and a
+  right-edge profile shows what is waiting now (longs red, shorts green)
+- Footer: the largest short cluster above price, the largest long cluster below
+  and which side has more waiting. Coins without a Binance perpetual show a
+  notice instead
 
 ### Open interest, funding and basis (perpetuals)
 
@@ -703,6 +737,8 @@ hooks/
   useMarketNow.ts          Wall clock live, virtual clock during replay
   useAlerts.ts             Builds alert snapshots and delivers alerts
   usePriorSessions.ts      Fetches klines for prior-session levels
+  useSpotPerpFlow.ts       Spot and perp trade streams for the split CVD
+  useLiquidationHistory.ts Binance klines and open interest for the heatmap
 
 lib/config/
   instruments.ts           Crypto instrument catalog and logo map
@@ -740,6 +776,8 @@ lib/engine/
                            liquidation aggregation
   surfaces.ts              One-second columns and frames for the 3D
                            surfaces, including the liquidation model
+  spotPerpCvd.ts           Spot vs perp CVD bars, leader and divergence
+  liquidationLevels.ts     Estimated liquidation levels for the heatmap
 
 lib/managers/
   marketDataManager.ts     Adapter lifecycle and analytics dispatch
@@ -757,6 +795,7 @@ lib/recording/
 lib/render/
   liquidityHeatmap.ts      Offscreen grid renderer for the depth heatmap
   surface3d.ts             WebGL2 surface mesh, camera and picking
+  liquidationHeatmap.ts    Colour ramp and painter for the liquidation heatmap
 
 lib/export/
   csv.ts                   CSV builders
