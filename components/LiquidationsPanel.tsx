@@ -17,6 +17,8 @@ import { formatClock, formatCompact, formatPriceValue, priceDecimals, VENUE_LABE
 import { Icon } from "@/components/ui/Icons";
 import { Panel, Segmented, Stat } from "@/components/ui/Primitives";
 import { showTooltip, hideTooltip } from "./GlobalTooltip";
+import LiquidationHeatmapPanel from "./LiquidationHeatmapPanel";
+import { useUIStore, type LiquidationView } from "@/lib/store/uiStore";
 
 // ─── Liquidations ────────────────────────────────────────────────
 // Forced closes per time bucket: long liquidations (forced sells) above
@@ -33,7 +35,19 @@ const BUCKET_COUNT = 60;
 
 export const usd = (value: number, digits = 1) => `$${formatCompact(value, digits)}`;
 
+const LIQUIDATION_VIEWS: readonly { value: LiquidationView; label: string; title: string }[] = [
+  { value: "timeline", label: "Timeline", title: "Realised forced closes per time bucket" },
+  { value: "heatmap", label: "Heatmap", title: "Estimated price levels where leveraged positions would be liquidated" },
+];
+
 export default function LiquidationsPanel() {
+  const view = useUIStore((s) => s.liquidationView);
+  const setView = useUIStore((s) => s.setLiquidationView);
+  const toggle = <Segmented size="xs" value={view} onChange={setView} options={LIQUIDATION_VIEWS} ariaLabel="Liquidations view" />;
+  return view === "heatmap" ? <LiquidationHeatmapPanel viewToggle={toggle} /> : <LiquidationsTimeline viewToggle={toggle} />;
+}
+
+function LiquidationsTimeline({ viewToggle }: { viewToggle: React.ReactNode }) {
   const liquidations = useSessionStore((s) => s.liquidations);
   const flowBars = useSessionStore((s) => s.flowBars);
   const selectedVenues = useSessionStore((s) => s.selectedVenues);
@@ -182,7 +196,12 @@ export default function LiquidationsPanel() {
           )}
         </>
       }
-      actions={<Segmented size="xs" value={bucketSec} onChange={setBucketSec} options={BUCKETS} ariaLabel="Bucket size" />}
+      actions={
+        <>
+          {viewToggle}
+          <Segmented size="xs" value={bucketSec} onChange={setBucketSec} options={BUCKETS} ariaLabel="Bucket size" />
+        </>
+      }
       footer={
         <div className="study-stats">
           <Stat label="Longs 5m" value={usd(summary.longNotional)} tone="sell" />
