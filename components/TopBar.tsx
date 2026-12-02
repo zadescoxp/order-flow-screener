@@ -53,10 +53,10 @@ const VENUES: Record<"perpetual" | "spot", { value: Venue; label: string }[]> = 
 const PANEL_ITEMS: { key: keyof PanelVisibility; label: string; hint: string; group: "Chart" | "Studies" | "Sidebar" }[] = [
   { key: "volumeProfile", label: "Session profile", hint: "Volume by price beside the footprint", group: "Chart" },
   { key: "heatmap", label: "Traded-volume heatmap", hint: "Executed volume by price", group: "Chart" },
-  { key: "cvd", label: "Cumulative delta", hint: "CVD with price overlay", group: "Studies" },
+  { key: "cvd", label: "Cumulative delta", hint: "CVD, or spot vs perp CVD split", group: "Studies" },
   { key: "volumeZ", label: "Volume z-score", hint: "Unusual participation", group: "Studies" },
   { key: "openInterest", label: "Open interest", hint: "OI with price and regime (perps)", group: "Studies" },
-  { key: "liquidations", label: "Liquidations", hint: "Forced longs / shorts per bucket (perps)", group: "Studies" },
+  { key: "liquidations", label: "Liquidations", hint: "Forced closes, or estimated liquidation heatmap (perps)", group: "Studies" },
   { key: "venues", label: "Venues", hint: "Price, flow and lead / lag by venue", group: "Studies" },
   { key: "volatility", label: "Realized volatility", hint: "RV, ATR, Parkinson", group: "Studies" },
   { key: "depthOfMarket", label: "Market depth", hint: "Cumulative liquidity curve", group: "Studies" },

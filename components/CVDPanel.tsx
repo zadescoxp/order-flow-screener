@@ -18,6 +18,8 @@ import { formatClock, formatCompact, formatPriceValue, formatSigned, priceDecima
 import { Icon } from "@/components/ui/Icons";
 import { Panel, Segmented, Stat } from "@/components/ui/Primitives";
 import { showTooltip, hideTooltip } from "./GlobalTooltip";
+import SpotPerpCvdPanel from "./SpotPerpCvdPanel";
+import { useUIStore, type CvdView } from "@/lib/store/uiStore";
 import type { FlowBar } from "@/lib/types/market";
 
 // ─── Cumulative Volume Delta ─────────────────────────────────────
@@ -26,7 +28,19 @@ import type { FlowBar } from "@/lib/types/market";
 
 type Resolution = (typeof RESOLUTIONS)[number]["value"];
 
+const CVD_VIEWS: readonly { value: CvdView; label: string; title: string }[] = [
+  { value: "market", label: "Market", title: "CVD of the market you are viewing" },
+  { value: "spotPerp", label: "Spot/Perp", title: "Spot and perpetual CVD side by side, across all venues, in USD" },
+];
+
 export default function CVDPanel() {
+  const view = useUIStore((s) => s.cvdView);
+  const setView = useUIStore((s) => s.setCvdView);
+  const toggle = <Segmented size="xs" value={view} onChange={setView} options={CVD_VIEWS} ariaLabel="CVD view" />;
+  return view === "spotPerp" ? <SpotPerpCvdPanel viewToggle={toggle} /> : <MarketCvdPanel viewToggle={toggle} />;
+}
+
+function MarketCvdPanel({ viewToggle }: { viewToggle: React.ReactNode }) {
   const flowBars = useSessionStore((s) => s.flowBars);
   const liveBar = useSessionStore((s) => s.liveBar);
   const tickSize = useSessionStore((s) => s.tickSize);
@@ -160,6 +174,7 @@ export default function CVDPanel() {
       value={<span className={last && last.cvd >= 0 ? "tone-buy" : "tone-sell"}>{last ? formatSigned(last.cvd) : "—"}</span>}
       actions={
         <>
+          {viewToggle}
           <button type="button" className={`ui-button chip ${showPrice ? "is-active" : ""}`} onClick={() => setShowPrice((v) => !v)}>
             Price
           </button>
