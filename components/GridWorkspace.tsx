@@ -18,6 +18,8 @@ import OpenInterestPanel from "@/components/OpenInterestPanel";
 import VenuesPanel from "@/components/VenuesPanel";
 import { Icon } from "@/components/ui/Icons";
 import { Menu } from "@/components/ui/Primitives";
+import { subscribeForexPriceObservations } from "@/lib/market/forexQuoteBus";
+import type { ForexPriceObservation } from "@/lib/adapters/forex";
 
 const COMPONENTS: Record<GridPanelId, React.ComponentType> = {
   footprint: FootprintChart,
@@ -35,7 +37,7 @@ const COMPONENTS: Record<GridPanelId, React.ComponentType> = {
 
 const GAP = 8;
 const MIN_ROW_HEIGHT = 16;
-const STACK_BREAKPOINT = 900; // below this, panels stack in reading order
+const STACK_BREAKPOINT = 900;
 
 export default function GridWorkspace() {
   const layout = useLayoutStore((s) => s.layout);
@@ -45,7 +47,6 @@ export default function GridWorkspace() {
   const { width, containerRef, mounted } = useContainerWidth({ measureBeforeMount: true });
   const [height, setHeight] = useState(0);
 
-  // Row height fills the grid area (below the edit bar) with GRID_ROWS rows.
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -58,34 +59,30 @@ export default function GridWorkspace() {
   const rowHeight = Math.max(MIN_ROW_HEIGHT, Math.floor((height - GAP * (GRID_ROWS - 1)) / GRID_ROWS));
 
   const gridLayout: Layout = useMemo(
-    () =>
-      layout.map((item) => {
-        const spec = PANEL_SPEC[item.i];
-        return { ...item, minW: spec.minW, minH: spec.minH, maxW: GRID_COLS };
-      }),
-    [layout]
+    () => layout.map((item) => {
+      const spec = PANEL_SPEC[item.i];
+      return { ...item, minW: spec.minW, minH: spec.minH, maxW: GRID_COLS };
+    }),
+    [layout],
   );
-
   const onLayoutChange = useCallback(
     (next: Layout) => {
       if (!editing) return;
       setLayout(next.map(({ i, x, y, w, h }) => ({ i, x, y, w, h }) as GridItem));
     },
-    [editing, setLayout]
+    [editing, setLayout],
   );
-
   const stacked = mounted && width > 0 && width < STACK_BREAKPOINT;
-
-  const cells = (items: readonly GridItem[]) =>
-    items.map((item) => (
-      <div key={item.i} className={`grid-cell ${editing ? "is-editing" : ""}`} data-panel={item.i}>
-        <GridPanel id={item.i} marketType={marketType} />
-        {editing && !stacked && <EditOverlay item={item} />}
-      </div>
-    ));
+  const cells = (items: readonly GridItem[]) => items.map((item) => (
+    <div key={item.i} className={`grid-cell ${editing ? "is-editing" : ""}`} data-panel={item.i}>
+      <GridPanel id={item.i} marketType={marketType} />
+      {editing && !stacked && <EditOverlay item={item} />}
+    </div>
+  ));
 
   return (
     <div className={`grid-workspace ${editing ? "is-editing" : ""}`}>
+      {marketType === "forex" && <ForexPriceBanner />}
       {editing && <EditBar />}
       <div className="grid-scroll" ref={containerRef}>
         {layout.length === 0 && <EmptyGrid />}
@@ -108,8 +105,57 @@ export default function GridWorkspace() {
   );
 }
 
+function ForexPriceBanner() {
+  const [quote, setQuote] = useState<ForexPriceObservation | null>(null);
+  const symbol = useSessionStore((s) => s.symbol);
+  useEffect(() => subscribeForexPriceObservations((next) => {
+    if (next.symbol === symbol) setQuote(next);
+  }), [symbol]);
+
+  const decimals = symbol.includes("JPY") ? 3 : 5;
+  return (
+    <section className="panel" aria-label="Forex provider price observation">
+      <strong>{symbol} · Provider price observation</strong>
+      {quote ? (
+        <div>
+          <span className="hero-price-value">{quote.price.toFixed(decimals)}</span>
+          <small>{quote.source} · OTC price tick · not verified as an execution · {new Date(quote.timestamp).toISOString()}</small>
+          {quote.providerReportedVolume !== undefined && (
+            <small title="Finnhub documents a volume field but does not establish its execution-volume semantics for this feed.">
+              Provider v: {quote.providerReportedVolume} · meaning unverified (excluded from volume analytics)
+            </small>
+          )}
+        </div>
+      ) : <span className="empty-state">Waiting for a provider price observation; no synthetic price is shown.</span>}
+    </section>
+  );
+}
+
+const FOREX_UNAVAILABLE: Partial<Record<GridPanelId, string>> = {
+  footprint: "Verified execution prints and traded size are not available. Footprint, volume profile, VWAP, and trade-derived heatmaps are unavailable.",
+  orderBook: "This source does not provide Level 2 order-book depth. No synthetic bid/ask book is constructed.",
+  obi: "Order-book imbalance requires genuine order-book levels, which this source does not provide.",
+  timeSales: "The source provides price observations, not verified execution prints or aggressor-side data.",
+  cvd: "CVD requires verified executed volume and aggressor side; neither is available from this source.",
+  volumeZ: "Executed-volume history is unavailable. The provider volume field is retained as unverified metadata and excluded from analytics.",
+  volatility: "The current volatility studies require trade-derived bars; quote observations are not converted into candles.",
+  depthOfMarket: "Level 2 market depth is unavailable for this fragmented OTC Forex source.",
+  venues: "Cross-venue comparison is unavailable; this selection contains one OTC price provider, not a consolidated venue set.",
+  liquidations: "Liquidation data is not applicable to this OTC Forex price feed.",
+  openInterest: "Open interest is not provided by this OTC Forex price feed.",
+};
+
 function GridPanel({ id, marketType }: { id: GridPanelId; marketType: string }) {
   const spec = PANEL_SPEC[id];
+  if (marketType === "forex") {
+    return (
+      <section className="panel grid-placeholder" aria-label={spec.label}>
+        <strong>{spec.label}</strong>
+        <span>Unavailable for this data source</span>
+        <small>{FOREX_UNAVAILABLE[id] ?? "The required verified source data is not available."}</small>
+      </section>
+    );
+  }
   if (spec.perpOnly && marketType !== "perpetual") {
     return (
       <section className="panel grid-placeholder" aria-label={spec.label}>
@@ -127,21 +173,10 @@ function EditOverlay({ item }: { item: GridItem }) {
   const spec = PANEL_SPEC[item.i];
   return (
     <div className="grid-edit-overlay" title="Drag to move">
-      <button
-        type="button"
-        className="grid-edit-remove"
-        aria-label={`Remove ${spec.label}`}
-        title={`Remove ${spec.label}`}
-        onClick={() => removePanel(item.i)}
-      >
+      <button type="button" className="grid-edit-remove" aria-label={`Remove ${spec.label}`} title={`Remove ${spec.label}`} onClick={() => removePanel(item.i)}>
         <Icon.Close />
       </button>
-      <div className="grid-edit-label">
-        <strong>{spec.label}</strong>
-        <span>
-          {item.w} × {item.h}
-        </span>
-      </div>
+      <div className="grid-edit-label"><strong>{spec.label}</strong><span>{item.w} × {item.h}</span></div>
     </div>
   );
 }
@@ -154,12 +189,7 @@ function AddPanelMenu() {
     <Menu buttonClassName="chip" label={<>+ Add panel</>} align="left">
       <div className="grid-add-menu">
         {missing.length === 0 && <div className="grid-add-empty">Every panel is on the grid</div>}
-        {missing.map((spec) => (
-          <button key={spec.id} type="button" className="grid-add-item" onClick={() => addPanel(spec.id)}>
-            <span>{spec.label}</span>
-            <small>{spec.hint}</small>
-          </button>
-        ))}
+        {missing.map((spec) => <button key={spec.id} type="button" className="grid-add-item" onClick={() => addPanel(spec.id)}><span>{spec.label}</span><small>{spec.hint}</small></button>)}
       </div>
     </Menu>
   );
@@ -172,9 +202,7 @@ function EditBar() {
       <span className="grid-edit-bar-title">Editing layout</span>
       <span className="grid-edit-bar-hint">Drag a panel to move it · drag its edge or corner to resize</span>
       <AddPanelMenu />
-      <button type="button" className="ui-button chip is-primary" onClick={() => setEditing(false)}>
-        Done
-      </button>
+      <button type="button" className="ui-button chip is-primary" onClick={() => setEditing(false)}>Done</button>
     </div>
   );
 }
@@ -187,12 +215,8 @@ function EmptyGrid() {
       <strong>Your grid is empty</strong>
       <span>Add panels while editing, or start from a preset.</span>
       <div className="grid-empty-actions">
-        <button type="button" className="ui-button chip" onClick={() => setEditing(true)}>
-          Edit layout
-        </button>
-        <button type="button" className="ui-button chip is-primary" onClick={() => applyPreset("order-flow")}>
-          Use Order flow preset
-        </button>
+        <button type="button" className="ui-button chip" onClick={() => setEditing(true)}>Edit layout</button>
+        <button type="button" className="ui-button chip is-primary" onClick={() => applyPreset("order-flow")}>Use Order flow preset</button>
       </div>
     </div>
   );

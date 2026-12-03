@@ -1,12 +1,13 @@
 import { BaseExchangeAdapter } from "./base";
 import { VENUE_CONFIG } from "@/lib/config/venues";
 import type { Venue } from "@/lib/types/market";
+import { publishForexPriceObservation } from "@/lib/market/forexQuoteBus";
 
 /**
- * A provider-reported FX price observation. Finnhub's Forex stream is
- * quote/tick data in a fragmented OTC market; it is not a consolidated tape.
- * bid/ask and size are intentionally absent because the stream does not supply
- * exchange-native top-of-book quotes or executed trade sizes.
+ * A Finnhub OANDA-namespaced OTC Forex price observation. Finnhub labels the
+ * WebSocket message `trade`, but the application does not treat the message as
+ * proof that an execution occurred. The provider's `v` field is retained as
+ * raw provider-reported data, not interpreted as executed volume.
  */
 export interface ForexPriceObservation {
   venue: "finnhub-forex";
@@ -17,6 +18,8 @@ export interface ForexPriceObservation {
   source: "Finnhub OANDA Forex tick";
   dataKind: "otc-price-observation";
   executionStatus: "not-verified-as-execution";
+  providerReportedVolume?: number;
+  providerVolumeSemantics: "unspecified-by-provider";
 }
 
 export function isForexMarketOpen(date = new Date()): boolean {
@@ -62,7 +65,7 @@ export class FinnhubForexAdapter extends BaseExchangeAdapter {
 
     for (const rawTick of message.data) {
       if (!rawTick || typeof rawTick !== "object") continue;
-      const tick = rawTick as { p?: unknown; t?: unknown };
+      const tick = rawTick as { p?: unknown; t?: unknown; v?: unknown };
       const price = typeof tick.p === "number" ? tick.p : Number(tick.p);
       const timestamp = typeof tick.t === "number" ? tick.t : Number(tick.t);
       if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(timestamp) || timestamp <= 0) continue;
@@ -71,6 +74,9 @@ export class FinnhubForexAdapter extends BaseExchangeAdapter {
         continue;
       }
 
+      const providerReportedVolume = tick.v === null || tick.v === undefined || tick.v === ""
+        ? undefined
+        : (typeof tick.v === "number" ? tick.v : Number(tick.v));
       const observation: ForexPriceObservation = {
         venue: this.venue,
         symbol: this.symbol,
@@ -80,8 +86,13 @@ export class FinnhubForexAdapter extends BaseExchangeAdapter {
         source: "Finnhub OANDA Forex tick",
         dataKind: "otc-price-observation",
         executionStatus: "not-verified-as-execution",
+        ...(providerReportedVolume !== undefined && Number.isFinite(providerReportedVolume) && providerReportedVolume >= 0
+          ? { providerReportedVolume }
+          : {}),
+        providerVolumeSemantics: "unspecified-by-provider",
       };
       this.emit("quote", observation);
+      publishForexPriceObservation(observation);
     }
   }
 
@@ -100,7 +111,8 @@ export function isValidForexObservation(value: unknown): value is ForexPriceObse
     && Number.isFinite(observation.price)
     && (observation.price ?? 0) > 0
     && observation.dataKind === "otc-price-observation"
-    && observation.executionStatus === "not-verified-as-execution";
+    && observation.executionStatus === "not-verified-as-execution"
+    && observation.providerVolumeSemantics === "unspecified-by-provider";
 }
 
 export const FOREX_DATA_SOURCE = "Finnhub OANDA Forex tick" as const;
