@@ -6,7 +6,10 @@ import type { Venue } from "@/lib/types/market";
 const fakes = new Map<Venue, EventEmitter>();
 jest.mock("@/lib/session/adapterPool", () => ({
   acquireAdapter: (venue: Venue) => {
-    const adapter = new EventEmitter();
+    // A pooled adapter reports its current connection status when acquired.
+    const adapter = Object.assign(new EventEmitter(), {
+      getStatus: () => ({ venue, status: "connecting", lastHeartbeat: 0, reconnectAttempts: 0 }),
+    });
     fakes.set(venue, adapter);
     return adapter;
   },
