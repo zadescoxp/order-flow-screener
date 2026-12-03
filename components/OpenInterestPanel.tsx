@@ -10,6 +10,7 @@ import { Icon } from "@/components/ui/Icons";
 import { Panel, Segmented, Stat } from "@/components/ui/Primitives";
 import { showTooltip, hideTooltip } from "./GlobalTooltip";
 import type { OpenInterestPoint } from "@/lib/types/market";
+import { displaySymbol } from "@/lib/config/stocks";
 
 // ─── Open Interest ───────────────────────────────────────────────
 // Summed open interest across the selected perpetual venues, sampled
@@ -50,7 +51,7 @@ export default function OpenInterestPanel() {
 
   const change = useMemo(() => oiWindowChange(history, windowSec * 1000), [history, windowSec]);
   const decimals = priceDecimals(tickSize, history[history.length - 1]?.price);
-  const base = symbol.replace(/USDT?$|USDC$/, "");
+  const base = displaySymbol(symbol).replace(/USDT?$|USDC$/, "");
 
   const draw = useCallback(
     (ctx: CanvasRenderingContext2D, W: number, H: number, p: Palette) => {
