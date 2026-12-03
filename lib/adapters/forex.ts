@@ -1,10 +1,26 @@
 import { BaseExchangeAdapter } from "./base";
 import { VENUE_CONFIG } from "@/lib/config/venues";
-import type {
-  NormalizedOrderBook,
-  NormalizedTrade,
-  Venue,
-} from "@/lib/types/market";
+import type { Venue } from "@/lib/types/market";
+import { publishForexPriceObservation } from "@/lib/market/forexQuoteBus";
+
+/**
+ * A Finnhub OANDA-namespaced OTC Forex price observation. Finnhub labels the
+ * WebSocket message `trade`, but the application does not treat the message as
+ * proof that an execution occurred. The provider's `v` field is retained as
+ * raw provider-reported data, not interpreted as executed volume.
+ */
+export interface ForexPriceObservation {
+  venue: "finnhub-forex";
+  symbol: string;
+  timestamp: number;
+  localTimestamp: number;
+  price: number;
+  source: "Finnhub OANDA Forex tick";
+  dataKind: "otc-price-observation";
+  executionStatus: "not-verified-as-execution";
+  providerReportedVolume?: number;
+  providerVolumeSemantics: "unspecified-by-provider";
+}
 
 export function isForexMarketOpen(date = new Date()): boolean {
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -21,66 +37,14 @@ export function isForexMarketOpen(date = new Date()): boolean {
   return true;
 }
 
-abstract class ForexAdapter extends BaseExchangeAdapter {
-  protected readonly marketType = "forex" as const;
-  private previousPrice: number | null = null;
-  private previousSide: "buy" | "sell" = "buy";
-  private flowBias = 0;
-
-  protected emitQuote(
-    bid: number,
-    ask: number,
-    timestamp = Date.now(),
-    size = 1,
-    id = `${this.venue}-${timestamp}`,
-  ): void {
-    if (!isForexMarketOpen(new Date(timestamp))) {
-      this.reportError("MARKET CLOSED 🚫", "MARKET CLOSED 🚫");
-      return;
-    }
-    if (!Number.isFinite(bid) || !Number.isFinite(ask) || bid <= 0 || ask <= 0 || ask < bid) return;
-    const price = (bid + ask) / 2;
-    const side = this.previousPrice === null
-      ? this.previousSide
-      : price > this.previousPrice
-        ? "buy"
-        : price < this.previousPrice
-          ? "sell"
-          : this.previousSide;
-    this.previousPrice = price;
-    this.previousSide = side;
-    this.flowBias = Math.max(-0.75, Math.min(0.75, this.flowBias + (side === "buy" ? 0.08 : -0.08)));
-    const quantity = Number.isFinite(size) && size > 0 ? size : 1;
-    const bidLiquidity = quantity * (1 + this.flowBias);
-    const askLiquidity = quantity * (1 - this.flowBias);
-    const trade: NormalizedTrade = {
-      id,
-      venue: this.venue,
-      symbol: this.symbol,
-      timestamp,
-      localTimestamp: Date.now(),
-      price,
-      quantity,
-      quoteVolume: price * quantity,
-      side,
-      marketType: this.marketType,
-    };
-    this.emitTrade(trade);
-    const book: NormalizedOrderBook = {
-      venue: this.venue,
-      symbol: this.symbol,
-      timestamp,
-      localTimestamp: Date.now(),
-      bids: [{ price: bid, size: bidLiquidity, venue: this.venue }],
-      asks: [{ price: ask, size: askLiquidity, venue: this.venue }],
-    };
-    this.emitOrderBook(book);
-  }
-
-}
-
-export class FinnhubForexAdapter extends ForexAdapter {
+/**
+ * Forex adapter deliberately emits only `quote` observations. It never emits
+ * normalized trades or order books: synthetic spreads, tick-rule aggressor
+ * sides, tick-count volume, and invented depth would be misleading.
+ */
+export class FinnhubForexAdapter extends BaseExchangeAdapter {
   readonly venue: Venue = "finnhub-forex";
+
   protected buildWsUrl(): string {
     const token = process.env.NEXT_PUBLIC_FINNHUB_API_KEY;
     return `${VENUE_CONFIG[this.venue]!.websocketUrl}?token=${encodeURIComponent(token ?? "")}`;
@@ -95,12 +59,40 @@ export class FinnhubForexAdapter extends ForexAdapter {
   }
 
   protected handleMessage(raw: unknown): void {
-    const message = raw as { type?: string; data?: Array<{ p: number; t: number; v?: number }> };
-    if (message.type !== "trade" || !message.data) return;
-    for (const tick of message.data) {
-      const price = Number(tick.p);
-      const spread = Math.max(price * 0.00005, 0.00001);
-      this.emitQuote(price - spread, price + spread, Number(tick.t), Number(tick.v));
+    if (!raw || typeof raw !== "object") return;
+    const message = raw as { type?: unknown; data?: unknown };
+    if (message.type !== "trade" || !Array.isArray(message.data)) return;
+
+    for (const rawTick of message.data) {
+      if (!rawTick || typeof rawTick !== "object") continue;
+      const tick = rawTick as { p?: unknown; t?: unknown; v?: unknown };
+      const price = typeof tick.p === "number" ? tick.p : Number(tick.p);
+      const timestamp = typeof tick.t === "number" ? tick.t : Number(tick.t);
+      if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(timestamp) || timestamp <= 0) continue;
+      if (!isForexMarketOpen(new Date(timestamp))) {
+        this.reportError("MARKET CLOSED 🚫", "MARKET CLOSED 🚫");
+        continue;
+      }
+
+      const providerReportedVolume = tick.v === null || tick.v === undefined || tick.v === ""
+        ? undefined
+        : (typeof tick.v === "number" ? tick.v : Number(tick.v));
+      const observation: ForexPriceObservation = {
+        venue: this.venue,
+        symbol: this.symbol,
+        timestamp,
+        localTimestamp: Date.now(),
+        price,
+        source: "Finnhub OANDA Forex tick",
+        dataKind: "otc-price-observation",
+        executionStatus: "not-verified-as-execution",
+        ...(providerReportedVolume !== undefined && Number.isFinite(providerReportedVolume) && providerReportedVolume >= 0
+          ? { providerReportedVolume }
+          : {}),
+        providerVolumeSemantics: "unspecified-by-provider",
+      };
+      this.emit("quote", observation);
+      publishForexPriceObservation(observation);
     }
   }
 
@@ -108,3 +100,19 @@ export class FinnhubForexAdapter extends ForexAdapter {
     if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ type: "ping" }));
   }
 }
+
+export function isValidForexObservation(value: unknown): value is ForexPriceObservation {
+  if (!value || typeof value !== "object") return false;
+  const observation = value as Partial<ForexPriceObservation>;
+  return observation.venue === "finnhub-forex"
+    && typeof observation.symbol === "string"
+    && Number.isFinite(observation.timestamp)
+    && Number.isFinite(observation.localTimestamp)
+    && Number.isFinite(observation.price)
+    && (observation.price ?? 0) > 0
+    && observation.dataKind === "otc-price-observation"
+    && observation.executionStatus === "not-verified-as-execution"
+    && observation.providerVolumeSemantics === "unspecified-by-provider";
+}
+
+export const FOREX_DATA_SOURCE = "Finnhub OANDA Forex tick" as const;
