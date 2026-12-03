@@ -52,6 +52,7 @@ import { DepthHistory, bookSides, type DepthSide } from "@/lib/engine/depthHisto
 import { AbsorptionDetector, IcebergDetector, type MicroEvent } from "@/lib/engine/microstructure";
 import { VenueTracker } from "@/lib/engine/venues";
 import { SurfaceEngine } from "@/lib/engine/surfaces";
+import { displaySymbol } from "@/lib/config/stocks";
 
 const FLOW_BAR_MS = 1000;
 const MAX_GAP_FILL_BARS = 120;
@@ -193,7 +194,7 @@ export class MarketDataManager {
         status: "error",
         lastHeartbeat: 0,
         reconnectAttempts: 0,
-        error: `${venue} does not support ${symbol} ${marketType}`,
+        error: `${venue} does not support ${displaySymbol(symbol)} ${marketType}`,
       });
       return;
     }
