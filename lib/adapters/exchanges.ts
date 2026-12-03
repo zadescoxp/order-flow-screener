@@ -16,6 +16,7 @@ import { GateFuturesAdapter, GateSpotAdapter } from "./gate";
 import { KucoinFuturesAdapter, KucoinSpotAdapter } from "./kucoin";
 import { KrakenFuturesAdapter, KrakenSpotAdapter } from "./kraken";
 import { HtxFuturesAdapter, HtxSpotAdapter } from "./htx";
+import { isStockSymbol, stockNativeSymbol } from "@/lib/config/stocks";
 
 export { BOOK_DEPTH, BybitFuturesAdapter, BybitSpotAdapter, OKXFuturesAdapter, OKXSpotAdapter, BitgetFuturesAdapter, BitgetSpotAdapter, HyperliquidAdapter, CoinbaseSpotAdapter, BinanceFuturesAdapter, BinanceSpotAdapter, GateFuturesAdapter, GateSpotAdapter, KucoinFuturesAdapter, KucoinSpotAdapter, KrakenFuturesAdapter, KrakenSpotAdapter, HtxFuturesAdapter, HtxSpotAdapter };
 
@@ -127,7 +128,15 @@ export class DeribitAdapter extends BaseExchangeAdapter {
 // ============================================================
 // ADAPTER FACTORY
 // ============================================================
-export function createAdapter(venue: Venue, symbol: string): BaseExchangeAdapter | null {
+export function createAdapter(venue: Venue, requested: string): BaseExchangeAdapter | null {
+  // US stock perpetuals ("TSLA.US") connect with the venue's own contract
+  // symbol; every venue formatter passes a native symbol through unchanged.
+  let symbol = requested;
+  if (isStockSymbol(requested)) {
+    const native = stockNativeSymbol(venue, requested);
+    if (!native) return null;
+    symbol = native;
+  }
   switch (venue) {
     case "finnhub-forex": return new FinnhubForexAdapter(symbol);
     case "binance-futures": return new BinanceFuturesAdapter(symbol);
