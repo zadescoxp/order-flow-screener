@@ -12,15 +12,24 @@ import { emitBook } from "./book";
 import { quietLogger, SieblyAdapter, type AckResult, type SieblyEventNames } from "./siebly";
 import type { Venue } from "@/lib/types/market";
 
+/**
+ * BTCUSDT or BTC → BTC. A builder-deployed (HIP-3) market keeps its
+ * lowercase dex prefix as-is: "xyz:TSLA" is the stock perp on the xyz dex.
+ */
+export function hyperliquidCoin(symbol: string): string {
+  const dex = symbol.indexOf(":");
+  if (dex > 0) return `${symbol.slice(0, dex).toLowerCase()}:${symbol.slice(dex + 1).toUpperCase()}`;
+  let s = symbol.toUpperCase();
+  if (s.endsWith("USDT")) s = s.replace("USDT", "");
+  return s;
+}
+
 export class HyperliquidAdapter extends SieblyAdapter<WebsocketClient, WebsocketSubscription> {
   readonly venue: Venue = "hyperliquid";
   protected readonly events: SieblyEventNames = { data: "message", reconnecting: "reconnecting" };
 
   constructor(symbol: string) {
-    // Accept BTCUSDT or BTC — normalize to BTC
-    let s = symbol.toUpperCase();
-    if (s.endsWith("USDT")) s = s.replace("USDT", "");
-    super(s);
+    super(hyperliquidCoin(symbol));
   }
 
   protected async createClient(): Promise<WebsocketClient> {
