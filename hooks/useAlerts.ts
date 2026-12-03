@@ -12,6 +12,7 @@ import { notify, playChime } from "@/lib/alerts/delivery";
 import type { NormalizedLiquidation, NormalizedTrade } from "@/lib/types/market";
 import type { MicroEvent } from "@/lib/engine/microstructure";
 import type { TerminalStore } from "@/lib/store/terminalStore";
+import { displaySymbol } from "@/lib/config/stocks";
 
 const EVALUATE_MS = 250;
 const Z_BAR_SECONDS = 5;
@@ -114,7 +115,7 @@ export function useAlerts() {
       if (settings.sound) playChime(top.tone);
       // System notifications are for live markets only.
       if (settings.notifications && !replay) {
-        for (const e of events) notify(`${symbol} · ${e.title}`, e.body, e.rule, settings.sound);
+        for (const e of events) notify(`${displaySymbol(symbol)} · ${e.title}`, e.body, e.rule, settings.sound);
       }
     };
 
