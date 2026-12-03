@@ -20,6 +20,7 @@ import { formatClock, formatCompact, formatPriceValue, priceDecimals } from "@/l
 import { Icon } from "@/components/ui/Icons";
 import { Panel, Segmented, Stat } from "@/components/ui/Primitives";
 import { showTooltip, hideTooltip } from "./GlobalTooltip";
+import { displaySymbol } from "@/lib/config/stocks";
 
 // ─── Liquidation heatmap ─────────────────────────────────────────
 // Estimated price levels where leveraged positions would be force-closed,
@@ -79,7 +80,7 @@ export default function LiquidationHeatmapPanel({ viewToggle }: { viewToggle: Re
 
   const emptyText =
     !enabled ? "Liquidation heatmap is for crypto and metal perpetuals"
-    : history.status === "unsupported" ? `No Binance perpetual for ${symbol}, which the model needs`
+    : history.status === "unsupported" ? `No Binance perpetual for ${displaySymbol(symbol)}, which the model needs`
     : history.status === "error" ? `Couldn't load open interest history${history.error ? ` (${history.error})` : ""}`
     : history.status === "loading" || history.status === "idle" ? "Loading open interest history…"
     : "Not enough open interest history yet";
