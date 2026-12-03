@@ -7,6 +7,7 @@ import { formatCompact, formatPercent, formatPriceValue, formatSigned, priceDeci
 import { Stat } from "@/components/ui/Primitives";
 import { AssetLogo } from "@/components/AssetLogo";
 import { assetFor } from "@/lib/config/instruments";
+import { isStockSymbol, stockFor, stockTicker, usMarketSession, type UsSession } from "@/lib/config/stocks";
 import { zTone } from "./VolumeZScorePanel";
 import { regimeTone } from "./OpenInterestPanel";
 import { useMarketNow } from "@/hooks/useMarketNow";
@@ -21,6 +22,46 @@ function formatCountdown(ms: number): string {
   const m = Math.floor((total % 3600) / 60);
   const s = total % 60;
   return [h, m, s].map((n) => n.toString().padStart(2, "0")).join(":");
+}
+
+/** "2h 10m", "45m", "3d 4h": a coarse countdown for the US session chip. */
+function formatUntil(ms: number): string {
+  const minutes = Math.max(1, Math.round(ms / 60_000));
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ${minutes % 60}m`;
+  return `${Math.floor(hours / 24)}d ${hours % 24}h`;
+}
+
+const SESSION_TONE: Record<UsSession["phase"], "buy" | "warn" | "muted"> = {
+  regular: "buy",
+  pre: "warn",
+  after: "warn",
+  overnight: "muted",
+  closed: "muted",
+};
+
+/** Where the US cash market is: stock perps trade 24/7, but liquidity and the index follow it. */
+function UsSessionStat({ now }: { now: number }) {
+  // Phases change on half hours, so the lookup is redone once a minute, not every tick.
+  const minute = Math.floor(now / 60_000);
+  const session = useMemo(() => (minute ? usMarketSession(minute * 60_000) : null), [minute]);
+  if (!session) return <Stat label="US session" value="—" />;
+  const next = formatUntil(session.nextChange - now);
+  const sub =
+    session.phase === "regular" ? `closes in ${next}${session.earlyClose ? " (early)" : ""}`
+    : session.phase === "pre" ? `opens in ${next}`
+    : session.phase === "closed" ? `${session.reason === "holiday" ? "Holiday" : "Weekend"} · ${next}`
+    : `ends in ${next}`;
+  return (
+    <Stat
+      label="US session"
+      value={session.label}
+      sub={sub}
+      tone={SESSION_TONE[session.phase]}
+      title="US cash-market session (New York time). Stock perpetuals trade around the clock, but liquidity and the index price follow the cash session: pre-market 04:00, regular 09:30–16:00, after-hours to 20:00 ET, closed on NYSE holidays."
+    />
+  );
 }
 
 const pct = (rate: number, digits = 4) => (rate >= 0 ? "+" : "") + (rate * 100).toFixed(digits) + "%";
@@ -66,10 +107,11 @@ export default function MarketStatsBar() {
   const vwapSigma = session && session.vwapStd > 0 ? (last - session.vwap) / session.vwapStd : 0;
   const delta = session ? session.buyVolume - session.sellVolume : 0;
   const buyShare = session && session.volume ? (session.buyVolume / session.volume) * 100 : 50;
-  const base = marketType === "forex" ? symbol.split("/")[0] : symbol.replace(/USDT?$|USDC$/, "");
-  const assetName = marketType === "forex" ? undefined : assetFor(symbol)?.name;
+  const isStock = isStockSymbol(symbol);
+  const base = marketType === "forex" ? symbol.split("/")[0] : isStock ? stockTicker(symbol) : symbol.replace(/USDT?$|USDC$/, "");
+  const assetName = marketType === "forex" ? undefined : isStock ? stockFor(symbol)?.name || undefined : assetFor(symbol)?.name;
   const venueLabel = marketType === "forex" ? "FX feed" : VENUE_LABEL[venue] ?? venue;
-  const quote = marketType === "forex" ? "" : symbol.endsWith("USDT") ? "$" : "";
+  const quote = marketType === "forex" ? "" : symbol.endsWith("USDT") || isStock ? "$" : "";
 
   return (
     <section className="hero" aria-label="Session statistics">
@@ -78,7 +120,7 @@ export default function MarketStatsBar() {
           <AssetLogo symbol={symbol} size={30} />
           <div>
             <strong>{marketType === "forex" ? symbol : `${base}/USDT`}</strong>
-            <small>{assetName ?? venueLabel} · {marketType === "perpetual" ? "Perp" : marketType === "spot" ? "Spot" : "FX"}</small>
+            <small>{assetName ?? venueLabel} · {isStock ? "US Perp" : marketType === "perpetual" ? "Perp" : marketType === "spot" ? "Spot" : "FX"}</small>
           </div>
         </div>
         <span className={`hero-price-value ${change >= 0 ? "is-up" : "is-down"}`}>{px(last || undefined)}</span>
@@ -88,6 +130,7 @@ export default function MarketStatsBar() {
       </div>
       <div className="hero-stats">
         {/* One row. Lower-priority stats drop out as the strip narrows (see .hero-stats in globals.css). */}
+        {isStock && <UsSessionStat now={now} />}
         <Stat
           label="Range"
           value={session ? `${rangeBp.toFixed(0)} bp` : "—"}
