@@ -5,6 +5,7 @@ import { ALERT_RULE_LABEL, type AlertRuleId } from "@/lib/engine/alerts";
 import type { LoggedAlert } from "@/lib/store/alertStore";
 import { formatClock } from "@/lib/format";
 import { Icon } from "@/components/ui/Icons";
+import { displaySymbol } from "@/lib/config/stocks";
 
 const RULE_ICON: Record<AlertRuleId, () => React.ReactElement> = {
   vwapCross: Icon.Crosshair,
@@ -40,7 +41,7 @@ export function AlertCard({
       <div className="alert-main">
         <div className="alert-meta">
           <span className="alert-rule">{ALERT_RULE_LABEL[alert.rule]}</span>
-          <span>{alert.symbol}</span>
+          <span>{displaySymbol(alert.symbol)}</span>
           {alert.replay && <span className="alert-replay">Replay</span>}
           <time className="alert-time">{formatClock(alert.time)}</time>
         </div>
