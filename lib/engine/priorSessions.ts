@@ -84,12 +84,22 @@ export function valueArea(profile: Map<number, number>, valueAreaPct: number): {
   return { poc: indices[pocAt], vah: indices[hi], val: indices[lo] };
 }
 
-/** Levels for each complete UTC day in the klines, oldest first. `today` is excluded. */
-export function dayLevels(klines: Kline[], tick: number, valueAreaPct: number, today: number): DayLevels[] {
+/**
+ * Levels for each complete day in the klines, oldest first. `today` is
+ * excluded. `dayOf` buckets a bar into its day (UTC days by default; US
+ * stocks use the regular cash session) and returns null to leave it out.
+ */
+export function dayLevels(
+  klines: Kline[],
+  tick: number,
+  valueAreaPct: number,
+  today: number,
+  dayOf: (time: number) => number | null = utcDay
+): DayLevels[] {
   const byDay = new Map<number, Kline[]>();
   for (const k of klines) {
-    const day = utcDay(k.openTime);
-    if (day >= today) continue;
+    const day = dayOf(k.openTime);
+    if (day === null || day >= today) continue;
     let list = byDay.get(day);
     if (!list) byDay.set(day, (list = []));
     list.push(k);
