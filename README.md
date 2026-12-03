@@ -450,7 +450,9 @@ The **Export** menu downloads:
 
 ### Workspace controls
 
-- Crypto and Forex asset-class switching
+- Market switching between crypto Perp, crypto Spot, FX and US Perp (US
+  stock and ETF perpetuals, grouped as Stocks, ETFs, Leveraged ETFs and
+  Pre-IPO in the instrument picker)
 - Crypto spot and perpetual market selection. Switching keeps the selected
   exchange (Bybit Perp → Bybit Spot, All perps → All spot); when the exchange
   has no such market (Hyperliquid and Deribit have no spot, Coinbase no
@@ -504,6 +506,58 @@ monogram badge.
 | Hyperliquid | ✓ | — | Siebly `@siebly/hyperliquid-api` |
 | Coinbase | — | Advanced Trade | Siebly `coinbase-api` |
 | Deribit | BTC / ETH inverse | — | Direct WebSocket (no Siebly SDK) |
+
+### US stock perpetuals
+
+The **US Perp** market lists perpetual futures on US-listed stocks and ETFs
+(leveraged ETFs in their own group) plus pre-IPO names such as Anthropic,
+SpaceX and OpenAI. They trade around the clock on crypto venues with real
+aggressor-side prints, so the footprint, delta, open interest, funding,
+liquidations and the liquidation heatmap all work as they do for coins.
+
+| Venue | Contract example | Notes |
+| --- | --- | --- |
+| Binance | `TSLAUSDT` | Klines and open interest for prior sessions and the heatmap |
+| Bybit | `TSLAUSDT` | AMD is `AMDSTOCKUSDT` |
+| OKX | `TSLA-USDT-SWAP` | |
+| Bitget | `TSLAUSDT` | |
+| Gate | `TSLA_USDT` | |
+| KuCoin | `TSLAUSDTM` | |
+| HTX | `TSLAX-USDT` | Stock contracts carry an X suffix |
+| Hyperliquid (xyz) | `xyz:TSLA` | The HIP-3 "xyz" market |
+
+- Stocks use their own symbol namespace inside the app (`TSLA.US`), so a
+  stock never collides with a coin of the same ticker (QNT and STX are both)
+  and no crypto path picks one up. Only the adapter factory turns `TSLA.US`
+  into each venue's contract symbol.
+- A **US session** chip in the stats bar shows the cash-market phase in New
+  York time (pre-market, regular hours, after-hours, overnight, closed) and
+  when it changes, with NYSE holidays and 1 p.m. early closes for 2026–2028.
+- Prior-session levels for stocks come from the regular session (09:30 to
+  16:00 ET), the levels stock traders watch, instead of the UTC day.
+- Stocks have no spot market here, so the Spot vs Perp CVD says so.
+
+The catalog is generated, not hand-edited. `scripts/generate-stock-listings.mjs`
+reads every venue's public instruments and 24h tickers, keeps US names
+(Binance EQUITY or KuCoin US.\* classification, or the pre-IPO allowlist) that
+trade at least $1M a day on two venues or $20M on one, and writes
+`lib/config/stockListings.ts` with each venue's own contract symbol. Display
+names come from a reviewed table in the script; a ticker without one shows the
+ticker alone.
+
+```bash
+node scripts/generate-stock-listings.mjs --report   # preview, writes nothing
+node scripts/generate-stock-listings.mjs            # regenerate the catalog
+node scripts/fetch-stock-logos.mjs                  # refresh logos after it
+```
+
+Stock logos are bundled in `public/stocks`. `scripts/fetch-stock-logos.mjs`
+takes each one from a venue that lists the contract (Hyperliquid, then OKX,
+then Gate), so the logo matches the instrument even where a ticker is also a
+coin, and falls back to the NVSTly ticker logo set for a short reviewed list.
+SVGs are checked to be inert before they are bundled. Tickers with no
+confirmed logo keep a monogram. Logos are trademarks of their owners, shown
+only to identify the instrument.
 
 ### Forex
 
@@ -675,11 +729,11 @@ Next.js build files across runs. Docker Desktop enables BuildKit by default.
 
 ## Using the terminal
 
-1. Choose Crypto or Forex in the Market selector.
+1. Choose Perp, Spot, FX or US Perp in the Market selector.
 2. Choose an instrument from the Instrument selector.
 3. Select a timeframe.
-4. For Crypto, choose a spot or perpetual market and venue. Forex uses the
-   internal Finnhub source automatically.
+4. For Crypto and US Perp, choose a venue or the all-venue aggregate. Forex
+   uses the internal Finnhub source automatically.
 5. Pick a workspace (Order Flow, Liquidity, Volatility), then fine-tune
    panels from the Panels menu.
 6. In the footprint, switch cell modes, toggle the session Profile and the
@@ -721,7 +775,7 @@ components/
   DepthOfMarket.tsx        Cumulative depth chart
   StatusBar.tsx            Feed health, lag and clock
   Logo.tsx                 orderflow mark, wordmark and GitHub icon
-  AssetLogo.tsx            Coin and venue logos with monogram fallback
+  AssetLogo.tsx            Coin, stock and venue logos with monogram fallback
   IndicatorsMenu.tsx       Footprint indicator settings
   AlertsMenu.tsx           Alert rules, delivery and log
   AlertToasts.tsx          Alert toasts
@@ -742,6 +796,14 @@ hooks/
 
 lib/config/
   instruments.ts           Crypto instrument catalog and logo map
+  stocks.ts                US stock perp namespace, venue mapping and the
+                           New York cash-session clock
+  stockListings.ts         Generated US stock perp catalog
+  stockLogos.ts            Generated stock logo map (files in public/stocks)
+
+scripts/
+  generate-stock-listings.mjs  Builds the US stock perp catalog from venue APIs
+  fetch-stock-logos.mjs        Bundles a logo per listed stock
 
 app/api/
   kucoin/route.ts          Relays KuCoin's public WS token and contract details
