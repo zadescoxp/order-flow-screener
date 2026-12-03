@@ -236,7 +236,11 @@ export class MarketDataManager {
       adapter.on("derivatives", derivativesListener);
       this.adapters.set(selectedVenue, adapter);
       this.listeners.set(selectedVenue, { tradeListener, bookListener, statusListener, liquidationListener, derivativesListener });
+      // A pooled adapter may already be open (another view holds it), so its
+      // "live" event has already fired: start from its current status.
+      this.pendingConnections.set(selectedVenue, adapter.getStatus());
     }
+    this.scheduleFlush();
 
     this.surfaces.setVenues(venues);
     this.subscribedAt = Date.now();
