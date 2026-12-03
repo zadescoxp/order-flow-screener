@@ -52,6 +52,7 @@ import { DepthHistory, bookSides, type DepthSide } from "@/lib/engine/depthHisto
 import { AbsorptionDetector, IcebergDetector, type MicroEvent } from "@/lib/engine/microstructure";
 import { VenueTracker } from "@/lib/engine/venues";
 import { SurfaceEngine } from "@/lib/engine/surfaces";
+import { displaySymbol } from "@/lib/config/stocks";
 
 const FLOW_BAR_MS = 1000;
 const MAX_GAP_FILL_BARS = 120;
@@ -193,7 +194,7 @@ export class MarketDataManager {
         status: "error",
         lastHeartbeat: 0,
         reconnectAttempts: 0,
-        error: `${venue} does not support ${symbol} ${marketType}`,
+        error: `${venue} does not support ${displaySymbol(symbol)} ${marketType}`,
       });
       return;
     }
@@ -236,7 +237,11 @@ export class MarketDataManager {
       adapter.on("derivatives", derivativesListener);
       this.adapters.set(selectedVenue, adapter);
       this.listeners.set(selectedVenue, { tradeListener, bookListener, statusListener, liquidationListener, derivativesListener });
+      // A pooled adapter may already be open (another view holds it), so its
+      // "live" event has already fired: start from its current status.
+      this.pendingConnections.set(selectedVenue, adapter.getStatus());
     }
+    this.scheduleFlush();
 
     this.surfaces.setVenues(venues);
     this.subscribedAt = Date.now();

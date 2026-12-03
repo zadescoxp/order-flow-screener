@@ -16,6 +16,7 @@ import { TAPE_LOG_SIZE } from "@/lib/managers/marketDataManager";
 import { formatCompact, VENUE_LABEL } from "@/lib/format";
 import { Icon } from "@/components/ui/Icons";
 import { Menu, MenuSection } from "@/components/ui/Primitives";
+import { displaySymbol, isStockSymbol } from "@/lib/config/stocks";
 
 // ─── Export menu ─────────────────────────────────────────────────
 // CSV of the session's footprint, profile, tape and derivatives series,
@@ -114,7 +115,7 @@ function ExportItems() {
               if (!root) throw new Error("Workspace not found");
               const s = store.getState();
               const venue = s.selectedVenues.length > 1 ? VENUE_LABEL[s.venue] ?? s.venue : VENUE_LABEL[s.selectedVenues[0]] ?? s.venue;
-              const caption = `orderflow. · ${s.symbol} · ${venue} · ${s.timeframe.toUpperCase()} · ${new Date(s.replay ? s.replay.position : Date.now()).toISOString().slice(0, 19).replace("T", " ")} UTC${s.replay ? " (replay)" : ""}`;
+              const caption = `orderflow. · ${displaySymbol(s.symbol)}${isStockSymbol(s.symbol) ? " US Perp" : ""} · ${venue} · ${s.timeframe.toUpperCase()} · ${new Date(s.replay ? s.replay.position : Date.now()).toISOString().slice(0, 19).replace("T", " ")} UTC${s.replay ? " (replay)" : ""}`;
               downloadBlob(await workspacePng(root, caption), name("workspace", "png"));
             })
           }

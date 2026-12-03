@@ -122,7 +122,9 @@ export abstract class SieblyAdapter<C extends SieblyEmitter, T> extends BaseExch
         }
         this.client = client;
         this.wire(client);
-        this.subscribeTopics(client, this.topics());
+        // The SDK retries a failed connect itself, so a rejected first subscribe
+        // (e.g. a connect timeout) is not an error here, as for resubscribes.
+        swallow(this.subscribeTopics(client, this.topics()));
         this.watchdog = setInterval(() => this.checkStale(), 10_000);
       })
       .catch((error: unknown) => {

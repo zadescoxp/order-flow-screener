@@ -18,6 +18,7 @@ import type { MicroEvent } from "@/lib/engine/microstructure";
 import { useMarketSession } from "@/lib/session/SessionContext";
 import { usePriorSessions } from "@/hooks/usePriorSessions";
 import type { BigTrade, FootprintCandle, NormalizedLiquidation, VolumeProfile } from "@/lib/types/market";
+import { displaySymbol } from "@/lib/config/stocks";
 
 type BadgeHit = { x: number; y: number; r: number };
 type Bubble =
@@ -983,7 +984,7 @@ export default function FootprintChart() {
   return (
     <Panel
       title="Footprint" icon={<Icon.Footprint />}
-      subtitle={`${symbol} · ${tf} · ${venueLabel}`}
+      subtitle={`${displaySymbol(symbol)} · ${tf} · ${venueLabel}`}
       className="footprint-panel"
       actions={
         <>

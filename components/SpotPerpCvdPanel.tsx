@@ -19,6 +19,7 @@ import { formatClock, formatCompact, formatPriceValue, priceDecimals, VENUE_LABE
 import { Icon } from "@/components/ui/Icons";
 import { Panel, Segmented, Stat } from "@/components/ui/Primitives";
 import { showTooltip, hideTooltip } from "./GlobalTooltip";
+import { displaySymbol, isStockSymbol } from "@/lib/config/stocks";
 
 // ─── Spot vs Perp CVD ────────────────────────────────────────────
 // The coin's aggressive flow split by market, summed across every venue
@@ -47,6 +48,8 @@ export default function SpotPerpCvdPanel({ viewToggle }: { viewToggle: ReactNode
     ? "Spot vs perp split is for crypto and metals"
     : replaying
       ? "Spot vs perp is live only; it pauses during a replay"
+      : isStockSymbol(symbol)
+        ? `No spot market for ${displaySymbol(symbol)} (US stock perp)`
       : !available
         ? `${symbol} doesn't trade on both spot and perpetual venues`
         : "Waiting for spot and perp prints…";

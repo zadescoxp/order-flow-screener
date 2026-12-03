@@ -3,6 +3,7 @@
 
 import type { MarketType, Venue } from "@/lib/types/market";
 import { COIN_LISTINGS } from "./coinListings";
+import { isStockSymbol, stockVenues } from "./stocks";
 
 export interface CryptoAsset {
   base: string; // e.g. "BTC"
@@ -75,6 +76,8 @@ export function isMetal(symbol: string): boolean {
 
 /** Venues with live data for this symbol and market type. */
 export function venuesWithData(symbol: string, marketType: MarketType): readonly Venue[] {
+  // US stock perpetuals ("TSLA.US") have their own catalog and no spot market.
+  if (isStockSymbol(symbol)) return marketType === "perpetual" ? stockVenues(symbol) : [];
   const asset = assetFor(symbol);
   if (!asset || symbol.toUpperCase() !== `${asset.base}USDT`) return [];
   if (marketType === "perpetual") return asset.perp;

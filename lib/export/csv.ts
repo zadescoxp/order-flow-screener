@@ -94,5 +94,6 @@ export function openInterestCsv(points: OpenInterestPoint[]): string {
 /** `orderflow-BTCUSDT-5m-20261109-1405-candles.csv` (UTC). */
 export function exportFilename(symbol: string, timeframe: string, kind: string, ext: string, at = Date.now()): string {
   const stamp = new Date(at).toISOString().slice(0, 16).replace(/[-:]/g, "").replace("T", "-");
-  return `orderflow-${symbol.replace(/[^A-Za-z0-9]/g, "")}-${timeframe}-${stamp}-${kind}.${ext}`;
+  // "TSLA.US" → "TSLA-US" so a stock export is never mistaken for a crypto one.
+  return `orderflow-${symbol.replace(/\.US$/i, "-US").replace(/[^A-Za-z0-9-]/g, "")}-${timeframe}-${stamp}-${kind}.${ext}`;
 }

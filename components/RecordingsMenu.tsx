@@ -7,6 +7,7 @@ import type { RecordingMeta } from "@/lib/recording/types";
 import { formatCompact, formatDuration, VENUE_LABEL } from "@/lib/format";
 import { Icon } from "@/components/ui/Icons";
 import { Menu, MenuSection } from "@/components/ui/Primitives";
+import { displaySymbol, isStockSymbol } from "@/lib/config/stocks";
 
 export function formatBytes(bytes: number): string {
   if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(1)} GB`;
@@ -90,7 +91,7 @@ function RecordingList() {
   }, [refresh, recordingId]);
 
   const remove = async (meta: RecordingMeta) => {
-    if (!window.confirm(`Delete the ${meta.symbol} recording from ${formatStart(meta.startedAt)}? This can't be undone.`)) return;
+    if (!window.confirm(`Delete the ${displaySymbol(meta.symbol)} recording from ${formatStart(meta.startedAt)}? This can't be undone.`)) return;
     await session.storage?.delete(meta.id);
     void refresh();
   };
@@ -113,7 +114,7 @@ function RecordingList() {
               <li key={meta.id} className={active ? "is-active" : ""}>
                 <div className="recording-info">
                   <strong>
-                    {meta.symbol} <span>{meta.marketType === "perpetual" ? "Perp" : meta.marketType === "spot" ? "Spot" : "FX"} · {venues}</span>
+                    {displaySymbol(meta.symbol)} <span>{isStockSymbol(meta.symbol) ? "US Perp" : meta.marketType === "perpetual" ? "Perp" : meta.marketType === "spot" ? "Spot" : "FX"} · {venues}</span>
                   </strong>
                   <small>
                     {formatStart(meta.startedAt)} · {formatDuration(meta.endedAt - meta.startedAt)} · {formatCompact(meta.events, 1)} events · {formatBytes(meta.bytes)}

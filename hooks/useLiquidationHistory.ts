@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { venuesWithData } from "@/lib/config/instruments";
+import { isStockSymbol, stockNativeSymbol } from "@/lib/config/stocks";
 import { attachOpenInterest, parseLevelKlines, type LevelBar } from "@/lib/engine/liquidationLevels";
 
 export const LIQUIDATION_WINDOWS = [
@@ -64,7 +65,9 @@ export function useLiquidationHistory(symbol: string, windowKey: LiquidationWind
       controller = new AbortController();
       if (first) setState((s) => (s.key === key ? s : { key, bars: [], status: "loading", periodMs: win.periodMs, fetchedAt: 0 }));
       try {
-        const bars = await fetchHistory(symbol, win, controller.signal);
+        // Stock perps ("TSLA.US") use Binance's own contract symbol.
+        const native = isStockSymbol(symbol) ? stockNativeSymbol("binance-futures", symbol) ?? symbol : symbol;
+        const bars = await fetchHistory(native, win, controller.signal);
         if (!cancelled) setState({ key, bars, status: "ready", periodMs: win.periodMs, fetchedAt: Date.now() });
       } catch (error) {
         if (cancelled || (error as Error).name === "AbortError") return;
