@@ -1,5 +1,14 @@
 # Order Flow Tracker
 
+**v2.8**: **US stock perpetuals**. A fourth market, **US Perp**, sits next to
+Perp, Spot and FX: 95 US stocks and ETFs, leveraged ETFs and pre-IPO names
+(Anthropic, SpaceX, OpenAI) traded as perpetuals on eight venues, with logos,
+an "All US perps" aggregate and a New York session chip that shows pre-market,
+regular hours, after-hours and overnight. Footprint, delta, open interest,
+funding, liquidations and the heatmap all work as they do for coins.
+
+![orderflow. v2.8: the US Perp market on NVDA across all US perp venues, with the instrument picker grouping stocks, leveraged ETFs and pre-IPO names such as Anthropic, SpaceX and OpenAI, each with its logo and venue count](docs/media/orderflow-v2.8-demo.gif)
+
 **v2.7**: **Spot vs Perp CVD** and a **liquidation heatmap**. The Cumulative
 Delta panel has a Market / Spot/Perp switch that draws spot and perp delta in
 USD on one scale, summed across every venue that lists the coin, and says which
